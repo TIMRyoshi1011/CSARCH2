@@ -327,16 +327,6 @@ h2 .kind {
     color: #6b7280;
 }
 
-.round-error {
-    margin-top: 14px;
-    padding: 10px 12px;
-    font-size: 13px;
-    color: #9b1c1c;
-    background-color: #fdecec;
-    border: 1px solid #f5c2c2;
-    border-radius: 8px;
-}
-
 .round-breakdown {
     background-color: #f4f5f7;
     border-radius: 8px;
@@ -360,8 +350,4 @@ h2 .kind {
 
 .round-value {
     overflow-wrap: anywhere;
-}
-
-.round-normalized:empty {
-    display: none;
 }
