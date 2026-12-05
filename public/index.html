@@ -3,13 +3,221 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simulation Project</title>
+    <title>Binary 32-bit Floating-Point Machine Simulation</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
+
 <body>
-    <h1>Test</h1>
+    <main class="container">
+    <h1>Binary32 Floating-Point Machine Simulation</h1>
+
+    <nav class="tabs">
+        <div id="tab-convertion" class="tab active" onclick="showPage('convertion')"><span>1</span> Convertion</div>
+        <div id="tab-rounding" class="tab" onclick="showPage('rounding')"><span>2</span> Rounding</div>
+        <div id="tab-arithmetic" class="tab" onclick="showPage('arithmetic')"><span>3</span> Arithmetic Operations</div>
+    </nav>
+
+    <!-- 1. Convertion -->
+    <div id="page-convertion" class="cards">
+        <div class="card">
+        <label for="decimal-input">Input Decimal number</label>
+        <input id="decimal-input" type="text" />
+        <button class="btn-primary" type="button">Convert</button>
+        </div>
+
+        <div class="card">
+        <h2>IEEE 754 single precision</h2>
+
+        <div class="outputs">
+            <div class="output-box output-binary">
+            <div class="output-label">Binary with proper spacing</div>
+            <div class="mono">
+                <span class="sign">0</span><span class="exponent">10000010</span><span class="mantissa">10001100000000000000000</span>
+            </div>
+            </div>
+
+            <div class="output-box output-hex">
+            <div class="output-label">Hexadecimal</div>
+            <div class="ans">0x41460000</div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- 2. Rounding -->
+    <div id="page-rounding" class="cards hidden">
+        <div class="card">
+        <label>Number format</label>
+        <div class="toggle-group">
+            <button id="btn-decimal" class="toggle-btn active" type="button" onclick="showFormat('decimal')">Decimal</button>
+            <button id="btn-binary" class="toggle-btn" type="button" onclick="showFormat('binary')">Binary</button>
+        </div>
+
+        <div class="field-group">
+            <label for="round-number-input">Number</label>
+            <input id="round-number-input" type="text" />
+        </div>
+
+        <div class="field-group">
+            <label id="sig-label" for="sig-input">Significant digits to keep</label>
+            <input id="sig-input" class="input-small" type="text" />
+        </div>
+
+        <button class="btn-primary" type="button">Round</button>
+        </div>
+
+        <div class="card">
+        <h2>Rounded results</h2>
+
+        <!-- Decimal Dummy Results -->
+        <div id="results-decimal">
+
+            <div class="round-grid">
+            <div class="round-card">
+                <div>
+                <div class="round-title">Truncation</div>
+                
+                </div>
+                <div class="round-value">2.718</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round up</div>
+                
+                </div>
+                <div class="round-value">2.719</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round down</div>
+                
+                </div>
+                <div class="round-value">2.718</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round to nearest, ties to even</div>
+                </div>
+                <div class="round-value">2.718</div>
+            </div>
+            </div>
+        </div>
+
+        <!-- Binary Dummy Results -->
+        <div id="results-binary" class="hidden">
+
+            <div class="round-grid">
+            <div class="round-card">
+                <div>
+                <div class="round-title">Truncation</div>
+                
+                </div>
+                <div class="round-value">1.011</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round up</div>
+                
+                </div>
+                <div class="round-value">1.100</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round down</div>
+                
+                </div>
+                <div class="round-value">1.011</div>
+            </div>
+
+            <div class="round-card">
+                <div>
+                <div class="round-title">Round to nearest, ties to even</div>
+                
+                </div>
+                <div class="round-value">1.011</div>
+            </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- 3. Arithmetic Operations -->
+    <div id="page-arithmetic" class="cards hidden">
+        <div class="card">
+        <label>Operand format</label>
+        <div class="toggle-group">
+            <button id="btn-op-decimal" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-decimal', 'btn-op-hex')">Decimal</button>
+            <button id="btn-op-hex" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-hex', 'btn-op-decimal')">IEEE hex</button>
+        </div>
+
+        <div class="field-group">
+            <label for="operand-a">Operand A</label>
+            <input id="operand-a" type="text" />
+        </div>
+
+        <div class="field-group">
+            <label for="operand-b">Operand B</label>
+            <input id="operand-b" type="text" />
+        </div>
+
+        <div class="field-group">
+            <label>Operation</label>
+            <div class="toggle-group">
+            <button id="btn-op-add" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-add', 'btn-op-mul')">Addition</button>
+            <button id="btn-op-mul" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-mul', 'btn-op-add')">Multiplication</button>
+            </div>
+        </div>
+
+        <div class="field-group">
+            <label for="rounding-method">Rounding method</label>
+            <select id="rounding-method">
+            <option>Truncation</option>
+            <option>Round up</option>
+            <option>Round down</option>
+            <option>Round to nearest, ties to even</option>
+            </select>
+        </div>
+
+        <button class="btn-primary" type="button">Compute</button>
+        </div>
+
+        <div class="card-stack">
+        <div class="card">
+            <h2 style="margin-bottom: 18px;">Step-by-step solution</h2>
+        </div>
+
+        <div class="card">
+            <h2>IEEE 754 single precision</h2>
+
+            <div class="outputs">
+            <div class="output-box output-binary">
+                <div class="output-label">Binary with proper spacing</div>
+                <div class="mono">
+                <span class="sign">0</span><span class="exponent">10000000</span><span class="mantissa">11100000000000000000000</span>
+                </div>
+            </div>
+
+            <div class="output-box output-hex">
+                <div class="output-label">Hexadecimal</div>
+                <div class="ans">0x40700000</div>
+            </div>
+            </div>
+
+            <div class="output-box full">
+            <div class="output-label">Decimal</div>
+            <div class="ans">3.75</div>
+            </div>
+        </div>
+        </div>
+    </div>
+    </main>
 </body>
 
-<!-- <script src="{{ url_for('static', filename='script.js') }}"></script> -->
+<script src="{{ url_for('static', filename='script.js') }}"></script>
 
 </html>
