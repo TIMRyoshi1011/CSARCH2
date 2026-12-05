@@ -62,102 +62,67 @@
     <!-- 2. Rounding -->
     <div id="page-rounding" class="cards {{ '' if active_page == 'rounding' else 'hidden' }}">
         <div class="card">
+        <form id="round-form" method="get" action="{{ url_for('rounding') }}"></form>
+        <input id="round-fmt" name="fmt" form="round-form" type="hidden" value="{{ 'binary' if round_fmt == 'binary' else 'decimal' }}" />
         <label>Number format</label>
         <div class="toggle-group">
-            <button id="btn-decimal" class="toggle-btn active" type="button" onclick="showFormat('decimal')">Decimal</button>
-            <button id="btn-binary" class="toggle-btn" type="button" onclick="showFormat('binary')">Binary</button>
+            <button id="btn-decimal" class="toggle-btn {{ '' if round_fmt == 'binary' else 'active' }}" type="button" onclick="showFormat('decimal'); document.getElementById('round-fmt').value = 'decimal';">Decimal</button>
+            <button id="btn-binary" class="toggle-btn {{ 'active' if round_fmt == 'binary' else '' }}" type="button" onclick="showFormat('binary'); document.getElementById('round-fmt').value = 'binary';">Binary</button>
         </div>
 
         <div class="field-group">
             <label for="round-number-input">Number</label>
-            <input id="round-number-input" type="text" />
+            <input id="round-number-input" name="number" form="round-form" type="text" value="{{ round_number or '' }}" autocomplete="off" />
         </div>
 
         <div class="field-group">
-            <label id="sig-label" for="sig-input">Significant digits to keep</label>
-            <input id="sig-input" class="input-small" type="text" />
+            <label id="sig-label" for="sig-input">{{ 'Significant bits to keep' if round_fmt == 'binary' else 'Significant digits to keep' }}</label>
+            <input id="sig-input" name="sig" form="round-form" class="input-small" type="text" value="{{ round_sig or '' }}" autocomplete="off" />
         </div>
+        {% if round_error %}<p class="error">{{ round_error }}</p>{% endif %}
 
-        <button class="btn-primary" type="button">Round</button>
+        <button class="btn-primary" type="submit" form="round-form">Round</button>
         </div>
 
         <div class="card">
         <h2>Rounded results</h2>
-
-        <!-- Decimal Dummy Results -->
-        <div id="results-decimal">
-
-            <div class="round-grid">
-            <div class="round-card">
-                <div>
-                <div class="round-title">Truncation</div>
-                
-                </div>
-                <div class="round-value">2.718</div>
+        {% set round_titles = ['Truncation', 'Round up', 'Round down', 'Round to nearest, ties to even'] %}
+        {% for panel in ['decimal', 'binary'] %}
+        <div id="results-{{ panel }}" class="{{ '' if (round_fmt == 'binary') == (panel == 'binary') else 'hidden' }}">
+            {% set shown = round_outcome if round_outcome and round_outcome.fmt == panel else none %}
+            {% if shown %}
+            <div class="round-breakdown">
+                {%- if shown.input.note -%}
+                {{ shown.input.note }}
+                {%- else -%}
+                <span>{{ shown.input.kept }}</span><span class="round-input-discarded">{{ shown.input.discarded }}</span>
+                {%- if shown.input.suffix %} × {{ shown.input.suffix.base }}<sup>{{ shown.input.suffix.exp }}</sup>{% endif -%}
+                {%- endif -%}
             </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round up</div>
-                
-                </div>
-                <div class="round-value">2.719</div>
-            </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round down</div>
-                
-                </div>
-                <div class="round-value">2.718</div>
-            </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round to nearest, ties to even</div>
-                </div>
-                <div class="round-value">2.718</div>
-            </div>
-            </div>
-        </div>
-
-        <!-- Binary Dummy Results -->
-        <div id="results-binary" class="hidden">
+            {% endif %}
 
             <div class="round-grid">
+            {% for title in round_titles %}
+            {% set r = shown.results[loop.index0] if shown else none %}
             <div class="round-card">
                 <div>
-                <div class="round-title">Truncation</div>
-                
+                <div class="round-title">{{ title }}</div>
+                {% if r %}<div class="round-note">{{ r.note }}</div>{% endif %}
                 </div>
-                <div class="round-value">1.011</div>
-            </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round up</div>
-                
+                <div class="round-value">
+                    {%- if not r -%}
+                    &mdash;
+                    {%- elif r.value.text -%}
+                    {{ r.value.text }}
+                    {%- else -%}
+                    {{ r.value.mantissa }} × {{ r.value.base }}<sup>{{ r.value.exp }}</sup>
+                    {%- endif -%}
                 </div>
-                <div class="round-value">1.100</div>
             </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round down</div>
-                
-                </div>
-                <div class="round-value">1.011</div>
-            </div>
-
-            <div class="round-card">
-                <div>
-                <div class="round-title">Round to nearest, ties to even</div>
-                
-                </div>
-                <div class="round-value">1.011</div>
-            </div>
+            {% endfor %}
             </div>
         </div>
+        {% endfor %}
         </div>
     </div>
 

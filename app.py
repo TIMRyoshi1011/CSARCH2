@@ -3,6 +3,8 @@ from fractions import Fraction
 
 from flask import Flask, render_template, redirect, url_for, request
 
+from rounding import RoundingError, compute_rounding
+
 app = Flask(
     __name__,
     template_folder="public",
@@ -737,7 +739,26 @@ def convertion():
 
 @app.route("/rounding")
 def rounding():
-    return render_template("index.html", active_page="rounding")
+    number = request.args.get("number", "")
+    sig = request.args.get("sig", "")
+    fmt = "binary" if request.args.get("fmt") == "binary" else "decimal"
+
+    round_outcome = None
+    round_error = None
+
+    if "number" in request.args or "sig" in request.args:
+        try:
+            round_outcome = compute_rounding(number, sig, fmt)
+        except RoundingError as err:
+            round_error = str(err)
+
+    return render_template(
+        "index.html",
+        active_page="rounding",
+        round_number=number, round_sig=sig, round_fmt=fmt,
+        round_outcome=round_outcome,
+        round_error=round_error,
+    )
 
 @app.route("/arithmetic")
 def arithmetic():
