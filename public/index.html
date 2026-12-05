@@ -11,14 +11,29 @@
     <main class="container">
     <h1>Binary32 Floating-Point Machine Simulation</h1>
 
+
     <nav class="tabs">
-        <div id="tab-convertion" class="tab active" onclick="showPage('convertion')"><span>1</span> Convertion</div>
-        <div id="tab-rounding" class="tab" onclick="showPage('rounding')"><span>2</span> Rounding</div>
-        <div id="tab-arithmetic" class="tab" onclick="showPage('arithmetic')"><span>3</span> Arithmetic Operations</div>
+        <div id="tab-convertion"
+            class="tab {{ 'active' if active_page == 'convertion' else '' }}"
+            onclick="window.location.href='{{ url_for('convertion') }}'">
+            <span>1</span> Convertion
+        </div>
+
+        <div id="tab-rounding"
+            class="tab {{ 'active' if active_page == 'rounding' else '' }}"
+            onclick="window.location.href='{{ url_for('rounding') }}'">
+            <span>2</span> Rounding
+        </div>
+
+        <div id="tab-arithmetic"
+            class="tab {{ 'active' if active_page == 'arithmetic' else '' }}"
+            onclick="window.location.href='{{ url_for('arithmetic') }}'">
+            <span>3</span> Arithmetic Operations
+        </div>
     </nav>
 
     <!-- 1. Convertion -->
-    <div id="page-convertion" class="cards">
+    <div id="page-convertion" class="cards {{ '' if active_page == 'convertion' else 'hidden' }}">
         <div class="card">
         <label for="decimal-input">Input Decimal number</label>
         <input id="decimal-input" type="text" />
@@ -45,7 +60,7 @@
     </div>
 
     <!-- 2. Rounding -->
-    <div id="page-rounding" class="cards hidden">
+    <div id="page-rounding" class="cards {{ '' if active_page == 'rounding' else 'hidden' }}">
         <div class="card">
         <label>Number format</label>
         <div class="toggle-group">
@@ -147,12 +162,12 @@
     </div>
 
     <!-- 3. Arithmetic Operations -->
-    <div id="page-arithmetic" class="cards hidden">
+    <div id="page-arithmetic" class="cards {{ '' if active_page == 'arithmetic' else 'hidden' }}">
         <div class="card">
         <label>Operand format</label>
         <div class="toggle-group">
             <button id="btn-op-decimal" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-decimal', 'btn-op-hex')">Decimal</button>
-            <button id="btn-op-hex" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-hex', 'btn-op-decimal')">IEEE hex</button>
+            <button id="btn-op-hex" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-hex', 'btn-op-decimal')">Hexadecimal</button>
         </div>
 
         <div class="field-group">
