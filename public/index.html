@@ -78,83 +78,96 @@
             <input id="sig-input" class="input-small" type="text" />
         </div>
 
-        <button class="btn-primary" type="button">Round</button>
+        <div id="round-error" class="round-error hidden"></div>
+
+        <button id="round-btn" class="btn-primary" type="button">Round</button>
         </div>
 
         <div class="card">
         <h2>Rounded results</h2>
 
-        <!-- Decimal Dummy Results -->
+        <!-- Decimal Results (filled in by rounding.js) -->
         <div id="results-decimal">
+            <div class="round-breakdown hidden"></div>
 
             <div class="round-grid">
-            <div class="round-card">
+            <div class="round-card" data-method="trunc">
                 <div>
                 <div class="round-title">Truncation</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">2.718</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="up">
                 <div>
                 <div class="round-title">Round up</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">2.719</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="down">
                 <div>
                 <div class="round-title">Round down</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">2.718</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="rtne">
                 <div>
                 <div class="round-title">Round to nearest, ties to even</div>
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">2.718</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
             </div>
         </div>
 
-        <!-- Binary Dummy Results -->
+        <!-- Binary Results (filled in by rounding.js) -->
         <div id="results-binary" class="hidden">
+            <div class="round-breakdown hidden"></div>
 
             <div class="round-grid">
-            <div class="round-card">
+            <div class="round-card" data-method="trunc">
                 <div>
                 <div class="round-title">Truncation</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">1.011</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="up">
                 <div>
                 <div class="round-title">Round up</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">1.100</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="down">
                 <div>
                 <div class="round-title">Round down</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">1.011</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
 
-            <div class="round-card">
+            <div class="round-card" data-method="rtne">
                 <div>
                 <div class="round-title">Round to nearest, ties to even</div>
-                
+                <div class="round-note"></div>
                 </div>
-                <div class="round-value">1.011</div>
+                <div class="round-value">—</div>
+                <div class="round-normalized"></div>
             </div>
             </div>
         </div>
@@ -251,5 +264,6 @@
 </body>
 
 <script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='rounding.js') }}"></script>
 
 </html>
