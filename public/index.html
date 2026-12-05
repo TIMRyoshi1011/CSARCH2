@@ -35,9 +35,12 @@
     <!-- 1. Convertion -->
     <div id="page-convertion" class="cards {{ '' if active_page == 'convertion' else 'hidden' }}">
         <div class="card">
-        <label for="decimal-input">Input Decimal number</label>
-        <input id="decimal-input" type="text" />
-        <button class="btn-primary" type="button">Convert</button>
+        <form id="convert-form" method="get" action="{{ url_for('convertion') }}">
+            <label for="decimal-input">Input Decimal number</label>
+            <input id="decimal-input" type="text" name="deci_in" value="{{deci_in or ''}}"/>
+            {% if convert_error %}<p class="error">{{ convert_error.error }}</p>{% endif %}
+            <button class="btn-primary" type="submit" >Convert</button>
+        </form>
         </div>
 
         <div class="card">
@@ -47,13 +50,13 @@
             <div class="output-box output-binary">
             <div class="output-label">Binary with proper spacing</div>
             <div class="mono">
-                <span class="sign">0</span><span class="exponent">10000010</span><span class="mantissa">10001100000000000000000</span>
+                <span class="sign">{{ con_outcome.sign if con_outcome else '—' }}</span><span class="exponent">{{ con_outcome.exponent if con_outcome else '—' }}</span><span class="mantissa">{{ con_outcome.mantissa if con_outcome else '—' }}</span>
             </div>
             </div>
 
             <div class="output-box output-hex">
             <div class="output-label">Hexadecimal</div>
-            <div class="ans">0x41460000</div>
+            <div class="ans">{{ con_outcome.hex if con_outcome else '—' }}</div>
             </div>
         </div>
         </div>

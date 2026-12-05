@@ -735,7 +735,22 @@ def home():
 
 @app.route("/convertion")
 def convertion():
-    return render_template("index.html", active_page="convertion")
+    deci_in = request.args.get("deci_in", "")
+    con_outcome = None
+    convert_error = None
+    if "deci_in" in request.args:
+        try:
+            con_outcome = decimal_to_binary32(deci_in)
+        except ConversionError as err: 
+            convert_error = {"error": str(err)}
+
+    return render_template(
+        "index.html", 
+        active_page="convertion",
+        deci_in=deci_in,
+        con_outcome=con_outcome,
+        convert_error=convert_error
+        )
 
 @app.route("/rounding")
 def rounding():
