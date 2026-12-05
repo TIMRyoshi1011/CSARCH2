@@ -351,3 +351,42 @@ h2 .kind {
 .round-value {
     overflow-wrap: anywhere;
 }
+
+.toggle-group {
+    position: relative;
+}
+
+.toggle-group input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.toggle-group label.toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.toggle-group input[type="radio"]:checked + label.toggle-btn {
+    background-color: #16181d;
+    color: #ffffff;
+}
+
+.toggle-group input[type="radio"]:focus-visible + label.toggle-btn {
+    outline: 2px solid #1d4ed8;
+    outline-offset: -2px;
+}
+
+.step-line.pre {
+    white-space: pre-wrap;
+}
+
+.steps-heading {
+    margin: 24px 0 12px;
+}
