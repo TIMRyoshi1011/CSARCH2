@@ -167,8 +167,10 @@
         <form id="arith-form" method="get" action="{{ url_for('arithmetic') }}"></form>
         <label>Operand format</label>
         <div class="toggle-group">
-            <button id="btn-op-decimal" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-decimal', 'btn-op-hex')">Decimal</button>
-            <button id="btn-op-hex" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-hex', 'btn-op-decimal')">Hexadecimal</button>
+            <input type="radio" id="fmt-decimal" name="fmt" value="decimal" form="arith-form" {{ 'checked' if request.args.get('fmt') != 'hex' }} />
+            <label id="btn-op-decimal" class="toggle-btn" for="fmt-decimal">Decimal</label>
+            <input type="radio" id="fmt-hex" name="fmt" value="hex" form="arith-form" {{ 'checked' if request.args.get('fmt') == 'hex' }} />
+            <label id="btn-op-hex" class="toggle-btn" for="fmt-hex">Hexadecimal</label>
         </div>
 
         <div class="field-group">
@@ -238,6 +240,15 @@
                         {% for line in step.lines %}
                         <div class="step-line">{{ line }}</div>
                         {% endfor %}
+                    </li>
+                    {% endfor %}
+                </ol>
+                <div class="output-label steps-heading">Hexadecimal (IEEE 754 binary32)</div>
+                <ol class="steps">
+                    {% for step in outcome.hex_steps %}
+                    <li class="step">
+                        <div class="step-title">{{ step.title }}</div>
+                        <div class="step-line pre">{{ step.lines | join('\n') }}</div>
                     </li>
                     {% endfor %}
                 </ol>
