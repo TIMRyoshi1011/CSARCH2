@@ -272,3 +272,57 @@ h2 {
     width: 100%;
     }
 }
+
+.error { 
+    margin: 8px 0 0; 
+    font-size: 13px; 
+    color: #b42318; 
+}
+
+h2 .kind { 
+    font-size: 13px; 
+    font-weight: 500; 
+    color: #6b7280; 
+}
+
+.steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.step {
+    counter-increment: step;
+}
+
+.step-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.step-title::before {
+    content: counter(step) ". ";
+}
+
+.step-line {
+    margin-top: 6px;
+    padding: 8px 12px;
+    background-color: #f4f5f7;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #374151;
+    overflow-wrap: anywhere;
+}
+
+.steps-empty {
+    margin: 0;
+    font-size: 14px;
+    color: #6b7280;
+}

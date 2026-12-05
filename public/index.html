@@ -164,6 +164,7 @@
     <!-- 3. Arithmetic Operations -->
     <div id="page-arithmetic" class="cards {{ '' if active_page == 'arithmetic' else 'hidden' }}">
         <div class="card">
+        <form id="arith-form" method="get" action="{{ url_for('arithmetic') }}"></form>
         <label>Operand format</label>
         <div class="toggle-group">
             <button id="btn-op-decimal" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-decimal', 'btn-op-hex')">Decimal</button>
@@ -172,64 +173,80 @@
 
         <div class="field-group">
             <label for="operand-a">Operand A</label>
-            <input id="operand-a" type="text" />
+            <input id="operand-a" name="a" form="arith-form" type="text" value="{{ a or '' }}" autocomplete="off" />
         </div>
 
         <div class="field-group">
             <label for="operand-b">Operand B</label>
-            <input id="operand-b" type="text" />
+            <input id="operand-b" name="b" form="arith-form" type="text" value="{{ b or '' }}" autocomplete="off" />
         </div>
+        {% if arith_error %}<p class="error">{{ arith_error }}</p>{% endif %}
 
         <div class="field-group">
             <label>Operation</label>
+            <input id="operation-input" name="op" form="arith-form" type="hidden" value="{{ op or 'add' }}" />
             <div class="toggle-group">
-            <button id="btn-op-add" class="toggle-btn active" type="button" onclick="toggleGroup('btn-op-add', 'btn-op-mul')">Addition</button>
-            <button id="btn-op-mul" class="toggle-btn" type="button" onclick="toggleGroup('btn-op-mul', 'btn-op-add')">Multiplication</button>
+            <button id="btn-op-add" class="toggle-btn {{ 'active' if op != 'mul' else '' }}" type="button" onclick="setOperation('add')">Addition</button>
+            <button id="btn-op-mul" class="toggle-btn {{ 'active' if op == 'mul' else '' }}" type="button" onclick="setOperation('mul')">Multiplication</button>
             </div>
         </div>
 
         <div class="field-group">
             <label for="rounding-method">Rounding method</label>
-            <select id="rounding-method">
-            <option>Truncation</option>
-            <option>Round up</option>
-            <option>Round down</option>
-            <option>Round to nearest, ties to even</option>
+            <select id="rounding-method" name="method" form="arith-form">
+            <option value="chop" {{ 'selected' if method == 'chop' else '' }}>Truncation</option>
+            <option value="up" {{ 'selected' if method == 'up' else '' }}>Round up</option>
+            <option value="down" {{ 'selected' if method == 'down' else '' }}>Round down</option>
+            <option value="nearest" {{ 'selected' if method in (none, 'nearest') else '' }}>Round to nearest, ties to even</option>
             </select>
         </div>
 
-        <button class="btn-primary" type="button">Compute</button>
+        <button class="btn-primary" type="submit" form="arith-form">Compute</button>
         </div>
 
         <div class="card-stack">
-        <div class="card">
-            <h2 style="margin-bottom: 18px;">Step-by-step solution</h2>
-        </div>
+            <div class="card">
+                <h2>IEEE 754 single precision{% if outcome %} <span class="kind">({{ outcome.result.kind }})</span>{% endif %}</h2>
 
-        <div class="card">
-            <h2>IEEE 754 single precision</h2>
+                <div class="outputs">
+                <div class="output-box output-binary">
+                    <div class="output-label">Binary with proper spacing</div>
+                    <div class="mono">
+                    {% if outcome %}<span class="sign">{{ outcome.result.sign }}</span><span class="exponent">{{ outcome.result.exponent }}</span><span class="mantissa">{{ outcome.result.mantissa }}</span>{% else %}&mdash;{% endif %}
+                    </div>
+                </div>
 
-            <div class="outputs">
-            <div class="output-box output-binary">
-                <div class="output-label">Binary with proper spacing</div>
-                <div class="mono">
-                <span class="sign">0</span><span class="exponent">10000000</span><span class="mantissa">11100000000000000000000</span>
+                <div class="output-box output-hex">
+                    <div class="output-label">Hexadecimal</div>
+                    <div class="ans">{{ outcome.result.hex if outcome else '—' }}</div>
+                </div>
+                </div>
+
+                <div class="output-box full">
+                <div class="output-label">Decimal</div>
+                <div class="ans">{{ outcome.result.decimal if outcome else '—' }}</div>
                 </div>
             </div>
 
-            <div class="output-box output-hex">
-                <div class="output-label">Hexadecimal</div>
-                <div class="ans">0x40700000</div>
+            <div class="card">
+                <h2 style="margin-bottom: 18px;">Step-by-step solution</h2>
+                {% if outcome %}
+                <ol class="steps">
+                    {% for step in outcome.steps %}
+                    <li class="step">
+                        <div class="step-title">{{ step.title }}</div>
+                        {% for line in step.lines %}
+                        <div class="step-line">{{ line }}</div>
+                        {% endfor %}
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% else %}
+                <p class="steps-empty"></p>
+                {% endif %}
             </div>
-            </div>
-
-            <div class="output-box full">
-            <div class="output-label">Decimal</div>
-            <div class="ans">3.75</div>
             </div>
         </div>
-        </div>
-    </div>
     </main>
 </body>
 
