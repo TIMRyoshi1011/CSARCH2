@@ -109,72 +109,37 @@ def _add_one_unit(kept, exp, base):
     return [1] + digits[:-1], exp + 1
 
 
-def _shorten(text):
-    """Shorten long digit strings for the explanations."""
-    return text[:10] + "…" if len(text) > 12 else text
-
-
-def _decide(method, sign, inexact, half, last_kept, disc, half_text, unit, exact_note):
-    """Decide whether the magnitude goes up by one unit in the last kept place.
-
-    Returns (up, note), where note is the explanation shown on the page.
-    """
-    if method == "trunc":
-        return False, f"Drop the extra {unit}s. " + ("Always moves toward zero." if inexact else exact_note)
+def _decide(method, sign, inexact, half, last_kept):
+    """Decide whether the magnitude goes up by one unit in the last kept place."""
+    if not inexact or method == "trunc":
+        return False
     if method == "up":
-        if not inexact:
-            return False, "Toward +infinity. " + exact_note
-        if sign > 0:
-            return True, f"Toward +infinity. Any discarded value bumps the last {unit}."
-        return False, "Toward +infinity. Same as chopping for negative numbers."
+        return sign > 0
     if method == "down":
-        if not inexact:
-            return False, "Toward -infinity. " + exact_note
-        if sign < 0:
-            return True, f"Toward -infinity. Any discarded value bumps the last {unit} (away from zero)."
-        return False, "Toward -infinity. Same as chopping for positive numbers."
-
-    if not inexact:
-        return False, exact_note
-    positive = sign > 0
-    if half > 0:
-        return True, (f"Discarded {disc} is above half ({half_text}), so it rounds "
-                      + ("up." if positive else "away from zero."))
-    if half < 0:
-        return False, (f"Discarded {disc} is below half ({half_text}), so it rounds "
-                       + ("down." if positive else "toward zero."))
-    if last_kept % 2 == 0:
-        return False, (f"Discarded {disc} is exactly half, a tie. "
-                       f"Last {unit} {last_kept} is already even, so it stays.")
-    return True, (f"Discarded {disc} is exactly half, a tie. "
-                  f"Last {unit} {last_kept} is odd, so it rounds to the even neighbour.")
+        return sign < 0
+    if half != 0:
+        return half > 0
+    return last_kept % 2 == 1
 
 
 def round_sig(num, n, method):
     """Round num to n significant digits/bits with one method.
 
-    Returns (rounded Number, explanation).
+    Returns the rounded Number.
     """
     if num.special:
-        return num, "Special value, so every method leaves it unchanged."
+        return num
     if num.is_zero:
-        return Number(num.base, 1, [0] * n, 0), "Zero is exact, so no change."
+        return Number(num.base, 1, [0] * n, 0)
 
     kept = (num.digits[:n] + [0] * n)[:n]
     discarded = num.digits[n:]
     inexact = any(discarded)
     half = _compare_to_half(discarded, num.base)
 
-    disc_text = "".join(map(str, discarded))
-    half_text = str(num.base // 2) + "0" * max(len(discarded) - 1, 0)  
-    unit = "bit" if num.base == 2 else "digit"
-    exact_note = (f"Discarded {_shorten(disc_text)} is zero, so no change." if discarded
-                  else "Nothing is discarded, so no change.")
-
-    up, note = _decide(method, num.sign, inexact, half, kept[-1],
-                       _shorten(disc_text), _shorten(half_text), unit, exact_note)
+    up = _decide(method, num.sign, inexact, half, kept[-1])
     digits, exp = (_add_one_unit(kept, num.exp, num.base) if up else (kept, num.exp))
-    return Number(num.base, num.sign, digits, exp), note
+    return Number(num.base, num.sign, digits, exp)
 
 
 def to_positional(num):
@@ -259,8 +224,8 @@ def compute_rounding(number_text, sig_text, fmt):
 
     results = []
     for key, title in METHODS:
-        rounded, note = round_sig(num, n, key)
-        results.append({"key": key, "title": title, "value": _display(rounded), "note": note})
+        rounded = round_sig(num, n, key)
+        results.append({"key": key, "title": title, "value": _display(rounded)})
 
     if num.special == "nan":
         header = {"note": "NaN (special case): there is nothing to round."}

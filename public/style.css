@@ -341,13 +341,6 @@ h2 .kind {
     color: #c0392b;
 }
 
-.round-note {
-    font-size: 12px;
-    line-height: 1.5;
-    color: #6b7280;
-    margin-bottom: 14px;
-}
-
 .round-value {
     overflow-wrap: anywhere;
 }
