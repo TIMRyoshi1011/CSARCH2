@@ -3,6 +3,8 @@ from fractions import Fraction
 
 from flask import Flask, render_template, redirect, url_for, request
 
+from rounding import RoundingError, compute_rounding
+
 app = Flask(
     __name__,
     template_folder="public",
@@ -377,8 +379,182 @@ def _pack_lines(res):
     lines.append(f"Result = {res['binary']} = {res['hex']} = {res['decimal']}")
     return lines
 
+# Hexadecimal input and hexadecimal step-by-step solution
 
-def compute_arithmetic(a_text, b_text, op, mode):
+_HEX_INPUT = re.compile(r"^(?:0x)?([0-9a-f]{8})$", re.IGNORECASE)
+_HEX_DIGITS = "0123456789ABCDEF"
+
+
+def hex_to_binary32(text):
+    """Read an 8-digit IEEE 754 hex pattern such as 0x3FC00000."""
+    s = (text or "").strip().replace(" ", "").replace("_", "")
+    if not s:
+        raise ConversionError("Please enter a hexadecimal number.")
+    m = _HEX_INPUT.match(s)
+    if not m:
+        raise ConversionError("Enter exactly 8 hexadecimal digits, such as 0x3FC00000 or 3FC00000.")
+    bits = int(m.group(1), 16)
+    return _pack(bits >> 31, (bits >> 23) & 0xFF, bits & 0x7FFFFF)
+
+
+def _hex_frac(r, limit=16):
+    """Hex digits after the point for a Fraction 0 <= r < 1."""
+    digits = ""
+    while r and len(digits) < limit:
+        r *= 16
+        d = r.numerator // r.denominator
+        digits += _HEX_DIGITS[d]
+        r -= d
+    return (digits or "0") + ("…" if r else "")
+
+
+def _hexf(value, exp=None):
+    """Hex-float notation: 0x1.8p+1 means 1.8 (hex) × 2^1."""
+    if value == 0:
+        return "0x0.0p+0"
+    sign = "-" if value < 0 else ""
+    mag = abs(value)
+    if exp is None:
+        exp = _floor_log2(mag)
+    sig = mag / Fraction(2) ** exp
+    whole = sig.numerator // sig.denominator
+    return f"{sign}0x{whole:X}.{_hex_frac(sig - whole)}p{exp:+d}"
+
+
+def _hex_operand_step(name, text, r, d, fmt):
+    h = r["hex"]
+    bits = int(h, 16)
+    ef, mf = (bits >> 23) & 0xFF, bits & 0x7FFFFF
+    if fmt == "hex":
+        lines = [f"Input (hexadecimal): {h}"]
+    else:
+        lines = [f"Input (decimal): {text.strip()} → nearest binary32 value = {h}"]
+    lines += ["Split the 32-bit pattern into its fields:",
+              f"  sign     = {h} >> 31 = {bits >> 31}",
+              f"  exponent = ({h} >> 23) AND 0xFF = 0x{ef:02X} ({ef})",
+              f"  fraction = {h} AND 0x7FFFFF = 0x{mf:06X}"]
+    if d["cls"] == "nan":
+        lines.append("Exponent 0xFF with a non-zero fraction → NaN.")
+    elif d["cls"] == "inf":
+        lines.append(f"Exponent 0xFF with fraction 0 → {_sgn(d['sign'])}Infinity.")
+    elif d["cls"] == "zero":
+        lines.append(f"Exponent 0 with fraction 0 → {_sgn(d['sign'])}0.")
+    elif d["denormal"]:
+        v = _operand_value(d)
+        lines.append("Exponent 0 with a non-zero fraction → denormal (no hidden 1, exponent −126):")
+        lines.append(f"  value = {_hexf(v, MIN_EXP)} = {_hexf(v)}")
+    else:
+        lines.append(f"Unbiased exponent = 0x{ef:02X} − 0x7F = {ef - BIAS}")
+        lines.append(f"  value = 1.fraction × 2^{ef - BIAS} = {_hexf(_operand_value(d))}")
+    return {"title": f"Write operand {name} in hexadecimal", "lines": lines}
+
+
+def _hex_arith_steps(op, da, db):
+    """Exact addition or multiplication shown in hex-float notation."""
+    va, vb = _operand_value(da), _operand_value(db)
+    ea, eb = _floor_log2(abs(va)), _floor_log2(abs(vb))
+    steps = []
+
+    if op == "add":
+        big = max(ea, eb)
+        exact = va + vb
+        lines = [f"A = {_hexf(va)}   B = {_hexf(vb)}"]
+        if ea == eb:
+            lines.append("The exponents are equal, so no shifting is needed.")
+        else:
+            lines.append(f"Shift operand {'B' if eb < ea else 'A'} right by {abs(ea - eb)} bit(s) "
+                         f"so both use 2^{big}:")
+            lines.append(f"A = {_hexf(va, big)}   B = {_hexf(vb, big)}")
+        steps.append({"title": "Align the exponents", "lines": lines})
+        steps.append({"title": "Add the significands (exact, no rounding yet)", "lines": [
+            f"    {'+' if va > 0 else ''}{_hexf(va, big)}",
+            f"  + {'+' if vb > 0 else ''}{_hexf(vb, big)}",
+            f"  = {'+' if exact >= 0 else ''}{_hexf(exact, big)}",
+        ]})
+        e_ref, what = big, "sum"
+    else:
+        exact = va * vb
+        sa, sb = abs(va) / Fraction(2) ** ea, abs(vb) / Fraction(2) ** eb
+        steps.append({"title": "Multiply the significands and add the exponents", "lines": [
+            f"sign = {da['sign']} XOR {db['sign']} = {da['sign'] ^ db['sign']}",
+            f"significand: {_hexf(sa, 0)[:-3]} × {_hexf(sb, 0)[:-3]} = {_hexf(sa * sb, 0)[:-3]}",
+            f"exponent: ({ea}) + ({eb}) = {ea + eb}",
+            f"product = {_hexf(exact, ea + eb)} (exact, no rounding yet)",
+        ]})
+        e_ref, what = ea + eb, "product"
+
+    if exact != 0:
+        e_new = _floor_log2(abs(exact))
+        if e_new > e_ref:
+            how = f"The {what} is 0x2 or more, so shift right {e_new - e_ref} bit(s)."
+        elif e_new < e_ref:
+            how = f"The {what} is below 0x1, so shift left {e_ref - e_new} bit(s)."
+        else:
+            how = f"The {what} is already in 0x1.xxx form."
+        steps.append({"title": "Normalize", "lines": [how, f"Exact result = {_hexf(exact)}"]})
+    return steps
+
+
+def _hex_round_lines(sign, info, mode):
+    lines = [f"Rounding method: {ROUNDING_MODES[mode]}."]
+    if info["exp"] is not None and info["exp"] > MAX_EXP:
+        lines.append(f"The exponent {info['exp']} is larger than {MAX_EXP}, so the result overflows.")
+        return lines
+
+    q, rem = info["q"], info["rem"]
+    lines.append(f"binary32 keeps 24 significant bits, so 1 ULP = 2^{info['e_eff'] - MANTISSA_BITS}.")
+    if info["denormal"]:
+        lines.append("The value is below 2^−126, so it becomes a denormal (fewer significant bits).")
+    lines.append(f"Kept significand = 0x{q:06X}")
+    if rem == 0:
+        lines.append("Discarded part = 0, so the result is exact.")
+        return lines
+
+    half = Fraction(1, 2)
+    size = "more than half" if rem > half else "less than half" if rem < half else "exactly half (a tie)"
+    lines.append(f"Discarded part = 0x0.{_hex_frac(rem)} ULP ({size}; 0x0.8 = one half)")
+    if mode == "chop":
+        why = "truncation always drops it"
+    elif mode in ("up", "down"):
+        why = f"rounding toward {'+∞' if mode == 'up' else '−∞'} and the result is {'negative' if sign else 'positive'}"
+    elif rem != half:
+        why = f"the discarded part is {size}"
+    else:
+        why = f"tie, and 0x{q:06X} is {'odd' if q % 2 else 'even'}"
+    if info["inc"]:
+        lines.append(f"Add 1 ULP ({why}) → 0x{q + 1:06X}")
+    else:
+        lines.append(f"Drop the discarded part ({why}) → 0x{q:06X}")
+    if info["carry"]:
+        lines.append("0x1000000 has 25 bits, so shift right 1 bit and add 1 to the exponent → 0x800000")
+    if info["overflow"]:
+        lines.append("Rounding went past the largest number, so the result overflows to infinity.")
+    if info["underflow"]:
+        lines.append("Nothing is left, so the result underflows to zero.")
+    return lines
+
+
+def _hex_pack_lines(res):
+    bits = int(res["hex"], 16)
+    sign, ef, mf = bits >> 31, (bits >> 23) & 0xFF, bits & 0x7FFFFF
+    lines = [f"sign bit: {sign} → 0x{sign << 31:08X}"]
+    if 0 < ef < 0xFF:
+        lines.append(f"exponent field: E + 127 = {ef - BIAS} + 127 = {ef} = 0x{ef:02X} "
+                     f"→ 0x{ef:02X} × 0x800000 = 0x{ef << 23:08X}")
+        lines.append(f"fraction field: 0x{mf | 0x800000:06X} − 0x800000 (drop the hidden 1) = 0x{mf:06X}")
+    else:
+        lines.append(f"exponent field: 0x{ef:02X} → 0x{ef << 23:08X}")
+        lines.append(f"fraction field: 0x{mf:06X}")
+    lines.append(f"0x{sign << 31:08X} + 0x{ef << 23:08X} + 0x{mf:06X} = {res['hex']}")
+    return lines
+
+
+def _hex_final_step(res, rounded):
+    lines = [f"{res['hex']}  ({res['kind']})"]
+    if rounded:
+        lines.append("The exact result could not be stored in binary32, so it was rounded.")
+    return {"title": "Final answer (hexadecimal)", "lines": lines}
+def compute_arithmetic(a_text, b_text, op, mode, fmt="decimal"):
     """Add or multiply two decimal operands in binary32.
 
     Returns {"result": {...}, "steps": [{"title", "lines"}, ...]}.
@@ -388,13 +564,14 @@ def compute_arithmetic(a_text, b_text, op, mode):
         op = "add"
     if mode not in ROUNDING_MODES:
         mode = "nearest"
+    convert = hex_to_binary32 if fmt == "hex" else decimal_to_binary32
 
     try:
-        ra = decimal_to_binary32(a_text)
+        ra = convert(a_text)
     except ConversionError as err:
         raise ConversionError(f"Operand A: {err}")
     try:
-        rb = decimal_to_binary32(b_text)
+        rb = convert(b_text)
     except ConversionError as err:
         raise ConversionError(f"Operand B: {err}")
     ra["decimal"] = _decimal_string(ra)
@@ -402,12 +579,17 @@ def compute_arithmetic(a_text, b_text, op, mode):
     da, db = _decode(ra), _decode(rb)
 
     steps = []
+    hex_steps = [_hex_operand_step("A", a_text, ra, da, fmt),
+                 _hex_operand_step("B", b_text, rb, db, fmt)]
 
     # Step 1: convert the operands
-    lines = ["Each decimal operand is converted to binary32 with round to nearest, ties to even."]
+    if fmt == "hex":
+        lines = ["Each hexadecimal operand is already an IEEE 754 binary32 pattern."]
+    else:
+        lines = ["Each decimal operand is converted to binary32 with round to nearest, ties to even."]
     for name, text, r, d in (("A", a_text, ra, da), ("B", b_text, rb, db)):
         line = f"{name} = {text.strip()} → {r['binary']} ({r['hex']})"
-        if d["cls"] == "finite" and _NUMBER.match(text.strip()):
+        if fmt != "hex" and d["cls"] == "finite" and _NUMBER.match(text.strip()):
             if Fraction(text.strip().lstrip("+")) != _operand_value(d):
                 line += f". Not exactly representable, stored value = {r['decimal']}"
         lines.append(line)
@@ -419,7 +601,11 @@ def compute_arithmetic(a_text, b_text, op, mode):
         res["decimal"] = _decimal_string(res)
         steps.append({"title": "Check for special cases", "lines": lines})
         steps.append({"title": "Result", "lines": _pack_lines(res)})
-        return {"result": res, "steps": steps}
+        hex_steps.append({"title": "Check for special cases", "lines": lines})
+        hex_steps.append(_hex_final_step(res, False))
+        return {"result": res, "steps": steps, "hex_steps": hex_steps}
+
+    hex_steps += _hex_arith_steps(op, da, db)
 
     # Step 2: unpack
     lines = []
@@ -480,8 +666,11 @@ def compute_arithmetic(a_text, b_text, op, mode):
                           "lines": ["The magnitudes cancel exactly, so the result is zero "
                                     "(+0, or −0 when rounding down)."]})
             steps.append({"title": "Pack the result", "lines": _pack_lines(res)})
-            return {"result": res, "steps": steps}
-
+            hex_steps.append({"title": "Exact cancellation",
+                              "lines": ["The operands cancel exactly, so the result is +0 "
+                                        "(or −0 when rounding down)."]})
+            hex_steps.append(_hex_final_step(res, False))
+            return {"result": res, "steps": steps, "hex_steps": hex_steps}
         shift = total.bit_length() - 1 - fb
         exp_unrounded = X["exp"] + shift
         bits = format(total, "b")
@@ -536,19 +725,55 @@ def compute_arithmetic(a_text, b_text, op, mode):
     res["decimal"] = _decimal_string(res)
     steps.append({"title": "Round", "lines": _round_lines(sign, info, mode)})
     steps.append({"title": "Pack the result", "lines": _pack_lines(res)})
-    return {"result": res, "steps": steps}
-
+    hex_steps.append({"title": "Round to 24 significant bits", "lines": _hex_round_lines(sign, info, mode)})
+    hex_steps.append({"title": "Pack the fields into 8 hexadecimal digits", "lines": _hex_pack_lines(res)})
+    hex_steps.append(_hex_final_step(res, info["rem"] != 0 or info["overflow"]))
+    return {"result": res, "steps": steps, "hex_steps": hex_steps}
 @app.route("/")
 def home():
     return redirect(url_for("convertion"))
 
 @app.route("/convertion")
 def convertion():
-    return render_template("index.html", active_page="convertion")
+    deci_in = request.args.get("deci_in", "")
+    con_outcome = None
+    convert_error = None
+    if "deci_in" in request.args:
+        try:
+            con_outcome = decimal_to_binary32(deci_in)
+        except ConversionError as err: 
+            convert_error = {"error": str(err)}
+
+    return render_template(
+        "index.html", 
+        active_page="convertion",
+        deci_in=deci_in,
+        con_outcome=con_outcome,
+        convert_error=convert_error
+        )
 
 @app.route("/rounding")
 def rounding():
-    return render_template("index.html", active_page="rounding")
+    number = request.args.get("number", "")
+    sig = request.args.get("sig", "")
+    fmt = "binary" if request.args.get("fmt") == "binary" else "decimal"
+
+    round_outcome = None
+    round_error = None
+
+    if "number" in request.args or "sig" in request.args:
+        try:
+            round_outcome = compute_rounding(number, sig, fmt)
+        except RoundingError as err:
+            round_error = str(err)
+
+    return render_template(
+        "index.html",
+        active_page="rounding",
+        round_number=number, round_sig=sig, round_fmt=fmt,
+        round_outcome=round_outcome,
+        round_error=round_error,
+    )
 
 @app.route("/arithmetic")
 def arithmetic():
@@ -556,6 +781,7 @@ def arithmetic():
     b = request.args.get("b", "")
     op = request.args.get("op", "add")
     method = request.args.get("method", "nearest")
+    fmt = request.args.get("fmt", "decimal")
     if op not in ("add", "mul"):
         op = "add"
     if method not in ROUNDING_MODES:
@@ -566,7 +792,7 @@ def arithmetic():
 
     if "a" in request.args or "b" in request.args:
         try:
-            outcome = compute_arithmetic(a, b, op, method)
+            outcome = compute_arithmetic(a, b, op, method, fmt)
         except ConversionError as err:
             arith_error = str(err)
 
